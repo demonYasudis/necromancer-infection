@@ -93,15 +93,15 @@ namespace NecromancerInfection
                 Debug.LogError("Civilian requires a Zombie conversion prefab for chain infection.", this);
                 return;
             }
-            SpawnZombie(conversionPrefab, killer.Leader);
+            SpawnZombie(conversionPrefab, killer.Leader, true);
         }
 
-        private void SpawnZombie(Zombie prefab, Necromancer leader)
+        private void SpawnZombie(Zombie prefab, Necromancer leader, bool fromChain = false)
         {
             var zombie = Instantiate(prefab, transform.position, transform.rotation);
             zombie.name = "Zombie";
             zombie.GetComponent<CombatMotion>().BeginRising();
-            zombie.Initialize(leader);
+            zombie.Initialize(leader, fromChain);
         }
 
         private void RestoreAppearance()
@@ -175,7 +175,7 @@ namespace NecromancerInfection
 
         private bool Move(Vector3 direction, float speed, float maxDistance = float.PositiveInfinity)
         {
-            float distance = Mathf.Min(speed * Time.deltaTime, maxDistance);
+            float distance = Mathf.Min(speed * Combat.MovementMultiplier * Time.deltaTime, maxDistance);
             if (distance <= 0 || direction.sqrMagnitude < 0.001f) return false;
             foreach (float angle in SteeringAngles)
             {

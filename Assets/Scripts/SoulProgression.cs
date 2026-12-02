@@ -8,13 +8,13 @@ namespace NecromancerInfection
     [DisallowMultipleComponent]
     public sealed class SoulProgression : MonoBehaviour
     {
-        public enum Upgrade { EnergyCapacity, Regeneration, InfectionCost, ProtectionCost }
+        public enum Upgrade { EnergyCapacity, Regeneration, InfectionCost, ProtectionCost, BoneShards, PlagueCloud, SpectralScythes, DeadSouls, DarkWave, LongService, BoneArmor, PackHunger, InfectedBlood, EnergyHarvest, RitualCircle, RitualHaste, DoubleCurse, LastWill, EliteLegion, InsatiablePlague, LoneReaper, BoneRain, EternalPlague, SoulReaper }
         private const int CapacityBonus = 20;
         private const float RegenerationBonus = .5f;
         [SerializeField, Min(0)] private int defenderExperience = 3;
         private GameManager manager;
         private readonly List<Upgrade> offers = new List<Upgrade>();
-        private readonly int[] ranks = new int[4];
+        private readonly int[] ranks = new int[Enum.GetValues(typeof(Upgrade)).Length];
         private System.Random random;
         private int unlockFrame;
         public int Level { get; private set; } = 1;
@@ -24,7 +24,7 @@ namespace NecromancerInfection
         public IReadOnlyList<Upgrade> Offers => offers;
         public int Rank(Upgrade upgrade) => ranks[(int)upgrade];
 
-        private void Awake() { manager = GetComponent<GameManager>(); random = new System.Random(); }
+        private void Awake() { manager = GetComponent<GameManager>(); random = new System.Random(); if (!GetComponent<NecromancerSpells>()) gameObject.AddComponent<NecromancerSpells>(); }
         private void OnEnable() { Zombie.Raised += OnRaised; UnitCombat.AnyDied += OnDied; }
         private void OnDisable()
         {
@@ -59,10 +59,18 @@ namespace NecromancerInfection
             if (!IsChoosing && Experience >= RequiredExperience && Time.timeScale > 0 && manager.TryPauseForUpgrade())
             {
                 Experience -= RequiredExperience; Level++;
-                var pool = new List<Upgrade>((Upgrade[])Enum.GetValues(typeof(Upgrade)));
+                var pool = new List<Upgrade>();
+                foreach (Upgrade candidate in Enum.GetValues(typeof(Upgrade)))
+                    if (CanOffer(candidate)) pool.Add(candidate);
                 for (int i = 0; i < 3; i++)
                 {
-                    int index = random.Next(pool.Count); offers.Add(pool[index]); pool.RemoveAt(index);
+                    int index = random.Next(pool.Count);
+                    if (IsRare(pool[index]) && random.Next(4) != 0)
+                    {
+                        var common = pool.FindAll(item => !IsRare(item));
+                        if (common.Count > 0) index = pool.IndexOf(common[random.Next(common.Count)]);
+                    }
+                    offers.Add(pool[index]); pool.RemoveAt(index);
                 }
                 unlockFrame = Time.frameCount + 1;
             }
@@ -89,42 +97,60 @@ namespace NecromancerInfection
             offers.Clear(); ReleasePause();
             return true;
         }
-        public static string Title(Upgrade upgrade)
+        public static bool IsSpell(Upgrade u) => u >= Upgrade.BoneShards && u <= Upgrade.DarkWave;
+        public static bool IsRare(Upgrade u) => u >= Upgrade.EliteLegion && u <= Upgrade.LoneReaper;
+        public static bool IsEvolution(Upgrade u) => u >= Upgrade.BoneRain;
+        public int SpellCount { get { int count = 0; for (int i = 4; i <= 8; i++) if (ranks[i] > 0) count++; return count; } }
+        public bool CanOffer(Upgrade u)
         {
-            switch (upgrade)
-            {
-                case Upgrade.EnergyCapacity: return "СОСУД ДУШ";
-                case Upgrade.Regeneration: return "ТЁМНЫЙ ИСТОЧНИК";
-                case Upgrade.InfectionCost: return "ЗАРАЗНОЕ ПРИКОСНОВЕНИЕ";
-                default: return "БЕРЕЖНЫЙ РИТУАЛ";
-            }
+            if (IsEvolution(u))
+                return Rank(u) == 0 && (u == Upgrade.BoneRain ? Rank(Upgrade.BoneShards) >= 5 && Rank(Upgrade.DoubleCurse) > 0
+                    : u == Upgrade.EternalPlague ? Rank(Upgrade.PlagueCloud) >= 5 && Rank(Upgrade.LongService) > 0
+                    : Rank(Upgrade.SpectralScythes) >= 5 && Rank(Upgrade.EnergyHarvest) > 0);
+            if (IsRare(u)) return Level >= 5 && Rank(u) == 0;
+            if (IsSpell(u)) return Rank(u) < 5 && (Rank(u) > 0 || SpellCount < 3);
+            return (int)u < 4 || Rank(u) < 5;
         }
-        public static string Description(Upgrade upgrade) => upgrade switch
-        {
-            Upgrade.EnergyCapacity => $"Больше тёмной энергии. Сразу +{CapacityBonus}.",
-            Upgrade.Regeneration => "Энергия восстанавливается быстрее.",
-            Upgrade.InfectionCost => "Заражение стоит на 20% меньше.",
-            _ => "Защита стоит на 20% меньше."
+        public float UndeadLifetimeMultiplier => (1 + .25f * Rank(Upgrade.LongService)) * (Rank(Upgrade.EliteLegion) > 0 ? .7f : 1);
+        public float UndeadDamageMultiplier => (Rank(Upgrade.EliteLegion) > 0 ? 1.6f : 1) * (Rank(Upgrade.LoneReaper) > 0 ? .7f : 1);
+        public float UndeadDefenseMultiplier => Mathf.Pow(.85f, Rank(Upgrade.BoneArmor)) * (Rank(Upgrade.EliteLegion) > 0 ? .75f : 1);
+        public float AttackSpeedMultiplier => 1 + .15f * Rank(Upgrade.PackHunger);
+        public float SpellDamageMultiplier => Rank(Upgrade.LoneReaper) > 0 ? 1.6f : 1;
+        public float SpellCooldownMultiplier => 1 / (1 + .12f * Rank(Upgrade.RitualHaste));
+        public float InfectionPriceMultiplier => Rank(Upgrade.InsatiablePlague) > 0 ? .65f : 1;
+        public float ProtectionPriceMultiplier => Rank(Upgrade.InsatiablePlague) > 0 ? 1.4f : 1;
+        public float RitualMultiplier => 1 + .15f * Rank(Upgrade.RitualCircle);
+        public static string Title(Upgrade u) => Titles[(int)u];
+        public static string Description(Upgrade u) => Descriptions[(int)u];
+        private static readonly string[] Titles = {
+            "СОСУД ДУШ", "ТЁМНЫЙ ИСТОЧНИК", "ЗАРАЗНОЕ ПРИКОСНОВЕНИЕ", "БЕРЕЖНЫЙ РИТУАЛ",
+            "КОСТЯНЫЕ ОСКОЛКИ", "ЧУМНОЕ ОБЛАКО", "ПРИЗРАЧНЫЕ КОСЫ", "ДУШИ МЁРТВЫХ", "ТЁМНАЯ ВОЛНА",
+            "ДОЛГАЯ СЛУЖБА", "КОСТЯНАЯ БРОНЯ", "ГОЛОД СТАИ", "ЗАРАЗНАЯ КРОВЬ", "ЖАТВА ЭНЕРГИИ",
+            "РИТУАЛЬНЫЙ КРУГ", "УСКОРЕНИЕ РИТУАЛОВ", "ДВОЙНОЕ ПРОКЛЯТИЕ", "ПОСЛЕДНЯЯ ВОЛЯ",
+            "ЭЛИТНЫЙ ЛЕГИОН", "НЕНАСЫТНАЯ ЧУМА", "ОДИНОКИЙ ЖНЕЦ", "КОСТЯНОЙ ЛИВЕНЬ", "ВЕЧНАЯ ЗАРАЗА", "ЖНЕЦ ДУШ"
         };
-
-        public string StatChange(Upgrade upgrade)
+        private static readonly string[] Descriptions = {
+            "Запас и текущая энергия +20.", "Восстановление +0,5 энергии/с.", "Стоимость заражения −20%.", "Стоимость защиты −20%.",
+            "Автовыстрел каждые 3 с. Ранги усиливают урон и пробивание.", "Облако наносит урон и замедляет на 35%.",
+            "Вращающиеся косы бьют врагов рядом с героем.", "Гибель врага может выпустить атакующий дух.", "Периодический удар конусом перед героем.",
+            "Срок службы нежити +25% от базового.", "Получаемый нежитью урон −15%.", "Скорость атак орды +15% от базовой.",
+            "Цепное обращение лечит ближайшую нежить.", "Энергия за убийства +20% от базовой.",
+            "Радиус и время защиты +15% от базовых.", "Частота автоматических атак +12% от базовой.", "На один осколок и дух больше за залп.",
+            "Гибель нежити вызывает взрыв вокруг неё.", "Урон орды +60%, входящий −25%, срок −30%.", "Цена заражения −35%, защиты +40%.",
+            "Урон заклинаний +60%, урон орды −30%.", "Эволюция: веер пробивающих осколков.", "Эволюция: облако преследует новые цели.", "Эволюция: убийства косами дают энергию."
+        };
+        public string StatChange(Upgrade u)
         {
-            switch (upgrade)
+            if (IsEvolution(u)) return "ЭВОЛЮЦИЯ";
+            if (IsRare(u)) return "РЕДКАЯ · С ЦЕНОЙ";
+            if (IsSpell(u)) return Rank(u) == 0 ? $"Способность · {SpellCount + 1}/3" : $"Ранг {Rank(u) + 1}/5";
+            switch (u)
             {
-                case Upgrade.EnergyCapacity:
-                    float maximum = manager.Necromancer.Energy.Maximum;
-                    return $"{maximum:0} → {maximum + CapacityBonus:0} эн.";
-                case Upgrade.Regeneration:
-                    float regeneration = manager.Necromancer.Energy.Regeneration;
-                    return $"{regeneration:0.#} → {regeneration + RegenerationBonus:0.#} эн./с";
-                case Upgrade.InfectionCost:
-                    var infection = FindFirstObjectByType<InfectionAbility>();
-                    float cost = infection ? infection.InfectionCost : 15;
-                    return $"{cost:0.##} → {cost * .8f:0.##} эн.";
-                default:
-                    var protection = FindFirstObjectByType<ProtectionAbility>();
-                    float price = protection ? protection.EnergyCost : 25;
-                    return $"{price:0.##} → {price * .8f:0.##} эн.";
+                case Upgrade.EnergyCapacity: return $"{manager.Necromancer.Energy.Maximum:0} → {manager.Necromancer.Energy.Maximum + CapacityBonus:0} эн.";
+                case Upgrade.Regeneration: return $"{manager.Necromancer.Energy.Regeneration:0.#} → {manager.Necromancer.Energy.Regeneration + RegenerationBonus:0.#} эн./с";
+                case Upgrade.InfectionCost: return "Цена ×0,8";
+                case Upgrade.ProtectionCost: return "Цена ×0,8";
+                default: return $"Ранг {Rank(u) + 1}/5";
             }
         }
     }

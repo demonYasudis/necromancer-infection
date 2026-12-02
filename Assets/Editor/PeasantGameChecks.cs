@@ -23,7 +23,7 @@ namespace NecromancerInfection.Editor
         {
             EditorSceneManager.OpenScene(JourneySetup.ScenePath);
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         private static void Watch(string message, string stack, LogType type)

@@ -83,8 +83,8 @@ namespace NecromancerInfection
                 IsAvailable = unavailable == null;
                 UnavailableReason = unavailable;
                 Caption = $"ПКМ · Защита · {protection.EnergyCost:0.##} энергии\n" + (unavailable ??
-                    $"−{protection.AreaPrefab.DamageReduction * 100:0}% урона · {protection.AreaPrefab.Duration:0.#} сек");
-                DrawRing(point, protection.AreaPrefab.Radius,
+                    $"−{protection.AreaPrefab.DamageReduction * 100:0}% урона · {protection.Duration:0.#} сек");
+                DrawRing(point, protection.Radius,
                     IsAvailable ? new Color(0.8f, 0.5f, 1) : new Color(1, 0.55f, 0.25f));
             }
             else

@@ -18,10 +18,11 @@ namespace NecromancerInfection
         private GameManager manager;
 
         public float InfectionDelay => infectionDelay;
-        public float InfectionCost => infectionCost;
+        private float PriceMultiplier => manager && manager.GetComponent<SoulProgression>() ? manager.GetComponent<SoulProgression>().InfectionPriceMultiplier : 1;
+        public float InfectionCost => infectionCost * PriceMultiplier;
         public event System.Action InfectedByPlayer;
-        public float SoldierInfectionCost => soldierInfectionCost;
-        public float ArcherInfectionCost => archerInfectionCost;
+        public float SoldierInfectionCost => soldierInfectionCost * PriceMultiplier;
+        public float ArcherInfectionCost => archerInfectionCost * PriceMultiplier;
         public void ReduceCost()
         {
             infectionCost *= .8f;
@@ -103,14 +104,14 @@ namespace NecromancerInfection
                 bool archer = defender.GetComponent<Crossbowman>();
                 action = (archer ? "Заразить лучника" : "Заразить рыцаря")
                     + $" · {defender.AcceptedClicks}/{defender.RequiredClicks}";
-                cost = defender.IsFinalClick ? (archer ? archerInfectionCost : soldierInfectionCost) : 0;
+                cost = defender.IsFinalClick ? (archer ? ArcherInfectionCost : SoldierInfectionCost) : 0;
                 if (!defender.IsAvailableTarget) reason = "Цель уже заражена или недоступна";
             }
             else if (civilian)
             {
                 target = civilian.transform;
                 action = "Заразить жителя";
-                cost = infectionCost;
+                cost = InfectionCost;
                 if (!civilian.IsAvailableTarget) reason = "Цель уже заражена или недоступна";
             }
             else return false;

@@ -29,6 +29,13 @@ namespace NecromancerInfection
         public bool IsActive => isActiveAndEnabled && Time.time < expiresAt;
         public float RemainingFraction => Mathf.Clamp01((expiresAt - Time.time) / duration);
 
+        public void Enhance(float multiplier)
+        {
+            radius *= multiplier;
+            duration *= multiplier;
+            expiresAt = createdAt + duration;
+            transform.localScale = new Vector3(multiplier, 1, multiplier);
+        }
         private void Awake()
         {
             createdAt = Time.time;
@@ -79,7 +86,7 @@ namespace NecromancerInfection
             for (int i = 0; i < count; i++)
             {
                 float angle = Mathf.PI * 0.5f + i / (float)(count - 1) * Mathf.PI * 2 * remaining;
-                arcPoints[i] = new Vector3(Mathf.Cos(angle) * radius * 0.91f, 0.07f, Mathf.Sin(angle) * radius * 0.91f);
+                arcPoints[i] = new Vector3(Mathf.Cos(angle) * (radius / transform.localScale.x) * 0.91f, 0.07f, Mathf.Sin(angle) * (radius / transform.localScale.x) * 0.91f);
                 timerArc.SetPosition(i, arcPoints[i]);
             }
         }

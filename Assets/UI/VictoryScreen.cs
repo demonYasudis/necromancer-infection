@@ -37,7 +37,7 @@ namespace NecromancerInfection
                 Rect panel = ResultFrame.Begin(492, InterfaceTheme.Green);
                 ResultFrame.Emblem(panel, true, age, manager.IsSurvival ? HUDIcons.Swords : HUDIcons.Farm);
                 GUI.Label(new Rect(panel.x + 16, panel.y + 82, panel.width - 32, 64), manager.Objective
-                    ? manager.Objective.Mode == LevelObjective.ObjectiveMode.Survival ? "ВЫ ВЫЖИЛИ"
+                    ? manager.Objective.Mode == LevelObjective.ObjectiveMode.Survival ? "ВЫ ДОШЛИ ДО РАТУШИ"
                     : manager.Objective.TutorialLevel == 4 ? "ОБУЧЕНИЕ ПРОЙДЕНО" : "УРОВЕНЬ ПРОЙДЕН"
                     : "ФЕРМА ОСКВЕРНЕНА", title);
                 var duration = TimeSpan.FromSeconds(Math.Floor(manager.ElapsedSeconds));

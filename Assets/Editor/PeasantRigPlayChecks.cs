@@ -20,7 +20,7 @@ namespace NecromancerInfection.Editor
         {
             EditorSceneManager.OpenScene("Assets/Scenes/PeasantRigPreview.unity");
             SessionState.SetBool(Key, true);
-            EditorApplication.isPlaying = true;
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         private static void Tick()

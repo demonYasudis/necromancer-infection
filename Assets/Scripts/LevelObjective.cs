@@ -22,10 +22,10 @@ namespace NecromancerInfection
         public int TutorialLevel => tutorialLevel;
         public bool EncounterStarted { get; private set; }
         public float RemainingSeconds => Mathf.Max(0, survivalDuration - (float)manager.ElapsedSeconds);
-        public string Title => mode == ObjectiveMode.Survival ? "ВЫЖИВАНИЕ"
+        public string Title => mode == ObjectiveMode.Survival ? "ДОРОГА К РАТУШЕ"
             : $"ОБУЧЕНИЕ · {tutorialLevel}/4";
         public string Hint => mode == ObjectiveMode.Survival
-            ? $"Продержитесь · {Mathf.CeilToInt(RemainingSeconds) / 60:00}:{Mathf.CeilToInt(RemainingSeconds) % 60:00}"
+            ? $"{(manager.Necromancer.HasArrived ? "Удерживайтесь у ратуши" : "Дойдите до ратуши")} · {Mathf.CeilToInt(RemainingSeconds) / 60:00}:{Mathf.CeilToInt(RemainingSeconds) % 60:00}"
             : !EncounterStarted ? tutorialLevel == 1 ? "ЛКМ по крестьянам — соберите орду и дойдите до фермы"
                 : tutorialLevel == 2 ? "Соберите орду · в конце один рыцарь · ПКМ — защита"
                 : tutorialLevel == 3 ? "В конце рыцарь и лучник · защищайте орду от выстрелов"
@@ -47,7 +47,7 @@ namespace NecromancerInfection
                 || !manager.Necromancer || !manager.Necromancer.Combat.IsAlive) return;
             if (mode == ObjectiveMode.Survival)
             {
-                if (RemainingSeconds <= 0) manager.CompleteLevel();
+                if (RemainingSeconds <= 0 && manager.Necromancer.HasArrived) manager.CompleteLevel();
                 return;
             }
             if (!manager.FinalPhase) return;

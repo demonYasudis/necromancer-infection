@@ -34,6 +34,8 @@ namespace NecromancerInfection
         private void OnGUI() => view.Draw(backdrop, this, null);
 
         public bool TryStartGame() => TryStartLevel(0);
+        public bool TryStartSurvival() => TryStartLevel(LevelCount - 1);
+
 
         internal bool CanStartLevel(int index) => !IsLoading && index >= 0 && index < LevelPaths.Length
             && Application.CanStreamedLevelBeLoaded(LevelPaths[index]);

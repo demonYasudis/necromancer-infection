@@ -59,12 +59,13 @@ namespace NecromancerInfection
         public static event System.Action<Zombie> Raised;
 
         public Necromancer Leader { get; private set; }
+        public bool WasChainRaised { get; private set; }
         public UnitCombat CurrentTarget => currentTarget;
         public BehaviourState State => state;
         public float MaxHordeDistance => maxHordeDistance;
         public UnitCombat Combat => combat ? combat : combat = GetComponent<UnitCombat>();
 
-        public void Initialize(Necromancer leader)
+        public void Initialize(Necromancer leader, bool fromChain = false)
         {
             movementArea = GameManager.MovementArea(this, movementArea);
             if (Leader != leader)
@@ -82,6 +83,7 @@ namespace NecromancerInfection
             if (!spawnReported && leader && Combat.IsAlive)
             {
                 spawnReported = true;
+                WasChainRaised = fromChain;
                 Raised?.Invoke(this);
             }
         }

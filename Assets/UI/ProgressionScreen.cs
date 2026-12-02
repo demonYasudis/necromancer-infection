@@ -33,8 +33,8 @@ namespace NecromancerInfection
                 body = new GUIStyle(title) { fontSize = 17, fontStyle = FontStyle.Normal };
                 button = InterfaceTheme.Button(17, wordWrap: true);
                 heading = new GUIStyle(title) { fontSize = 18 };
-                description = new GUIStyle(body) { fontSize = 16 };
-                numbers = new GUIStyle(title) { fontSize = 25 };
+                description = new GUIStyle(body) { fontSize = 14 };
+                numbers = new GUIStyle(title) { fontSize = 20 };
                 rank = new GUIStyle(title) { fontSize = 13 };
                 guideText = new GUIStyle(body) { fontSize = 13, alignment = TextAnchor.MiddleLeft };
                 skipButton = Button(13);
@@ -87,7 +87,8 @@ namespace NecromancerInfection
             {
                 var upgrade = progression.Offers[i];
                 Rect r = CardBounds(i, width, height);
-                Color accent = upgrade == SoulProgression.Upgrade.ProtectionCost ? Purple : Green;
+                Color accent = SoulProgression.IsEvolution(upgrade) || SoulProgression.IsRare(upgrade) ? Brass
+                    : SoulProgression.IsSpell(upgrade) || upgrade == SoulProgression.Upgrade.ProtectionCost ? Purple : Green;
                 bool hovered = r.Contains(Event.current.mousePosition);
                 DrawPage(r, hovered, accent);
                 DrawUpgrade(r, vertical, upgrade, accent);
@@ -108,6 +109,9 @@ namespace NecromancerInfection
                 SoulProgression.Upgrade.EnergyCapacity => HUDIcons.SoulVessel,
                 SoulProgression.Upgrade.Regeneration => HUDIcons.DarkSpring,
                 SoulProgression.Upgrade.InfectionCost => HUDIcons.Infection,
+                SoulProgression.Upgrade.BoneShards or SoulProgression.Upgrade.DarkWave or SoulProgression.Upgrade.BoneRain => HUDIcons.Infection,
+                SoulProgression.Upgrade.DeadSouls or SoulProgression.Upgrade.EnergyHarvest or SoulProgression.Upgrade.SoulReaper => HUDIcons.SoulVessel,
+                SoulProgression.Upgrade.PlagueCloud or SoulProgression.Upgrade.EternalPlague or SoulProgression.Upgrade.InfectedBlood => HUDIcons.DarkSpring,
                 _ => HUDIcons.Protection
             };
             var badge = new Rect(vertical ? card.x + 22 : card.center.x - 37, card.y + 20, 74, 74);
@@ -120,9 +124,9 @@ namespace NecromancerInfection
             float x = card.x + (vertical ? 105 : 18);
             float width = card.xMax - x - 18;
             GUI.Label(new Rect(x, card.y + (vertical ? 10 : 102), width, vertical ? 34 : 49), SoulProgression.Title(upgrade), heading);
-            GUI.Label(new Rect(x, card.y + (vertical ? 44 : 150), width, vertical ? 29 : 40), SoulProgression.Description(upgrade), description);
+            GUI.Label(new Rect(x, card.y + (vertical ? 44 : 150), width, vertical ? 36 : 40), SoulProgression.Description(upgrade), description);
             GUI.color = PageAccent;
-            GUI.Label(new Rect(x, card.y + (vertical ? 73 : 195), width, 30), progression.StatChange(upgrade), numbers);
+            GUI.Label(new Rect(x, card.y + (vertical ? 80 : 195), width, vertical ? 24 : 30), progression.StatChange(upgrade), numbers);
         }
 
         private void DrawPulse()

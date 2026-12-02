@@ -31,7 +31,7 @@ namespace NecromancerInfection.Editor
                 throw new InvalidOperationException("Stop Play Mode and save scene changes before previewing the assault.");
             EditorSceneManager.OpenScene(DemoLevelSetup.ScenePath);
             SessionState.SetBool(PreviewKey, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         private static void UpdatePreview()

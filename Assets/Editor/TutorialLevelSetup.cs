@@ -24,9 +24,10 @@ namespace NecromancerInfection.Editor
             for (int level = 1; level <= 4; level++) scenes.Add(new EditorBuildSettingsScene(ScenePath(level), true));
             scenes.AddRange(EditorBuildSettings.scenes);
             EditorBuildSettings.scenes = scenes.ToArray();
+            MenuSceneSetup.Install();
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene(ScenePath(1));
-            Debug.Log("Four tutorial scenes created. Tutorial1 is the build entry point.");
+            Debug.Log("Four tutorial scenes created. The build starts at the main menu.");
         }
 
         private static void CreateLevel(int level)

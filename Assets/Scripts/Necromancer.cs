@@ -13,7 +13,7 @@ namespace NecromancerInfection
 
         private Transform[] route = Array.Empty<Transform>();
         private int nextWaypoint;
-        private bool repeatRoute;
+        private double movementRemainder;
         private HordeFormation horde;
         internal HordeFormation Horde => horde ??= new HordeFormation(this);
 
@@ -38,23 +38,21 @@ namespace NecromancerInfection
         }
 
         public void BeginRoute(Vector3 startPosition, Transform[] waypoints)
-            => BeginRoute(startPosition, waypoints, false);
-
-        internal void BeginRoute(Vector3 startPosition, Transform[] waypoints, bool repeat)
         {
             if (waypoints == null || waypoints.Length == 0 || Array.Exists(waypoints, point => point == null))
                 throw new ArgumentException("The necromancer requires a non-empty route without missing waypoints.", nameof(waypoints));
 
             route = (Transform[])waypoints.Clone();
-            repeatRoute = repeat;
             nextWaypoint = 0;
+            movementRemainder = 0;
             transform.position = startPosition;
         }
 
         private void Update()
         {
-            if (!Combat.IsAlive) return;
-            float remainingDistance = moveSpeed * Time.deltaTime;
+            if (!Combat.IsAlive || Time.deltaTime <= 0) return;
+            double remainingDistance = moveSpeed * (double)Time.deltaTime + movementRemainder;
+            movementRemainder = 0;
             // Consume the frame's distance across corners, including on slow frames.
             for (int visited = 0; visited < route.Length && nextWaypoint < route.Length; visited++)
             {
@@ -74,14 +72,16 @@ namespace NecromancerInfection
 
                 if (distance > remainingDistance)
                 {
-                    transform.position = Vector3.MoveTowards(transform.position, target, remainingDistance);
+                    // Carry sub-float position rounding into the next frame on long roads.
+                    Vector3 previous = transform.position;
+                    transform.position = Vector3.MoveTowards(previous, target, (float)remainingDistance);
+                    movementRemainder = remainingDistance - Vector3.Distance(previous, transform.position);
                     return;
                 }
 
                 transform.position = target;
                 remainingDistance -= distance;
                 nextWaypoint++;
-                if (repeatRoute && nextWaypoint == route.Length) nextWaypoint = 0;
             }
         }
 

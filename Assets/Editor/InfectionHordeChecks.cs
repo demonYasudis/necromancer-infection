@@ -66,7 +66,7 @@ namespace NecromancerInfection.Editor
             SessionState.SetBool(ProtectionVisualKey, protectionVisualOnly);
             SessionState.SetBool(NotificationKey, notificationOnly);
             SessionState.SetBool(RunningKey, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         public static void RunBatch()

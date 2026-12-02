@@ -29,7 +29,7 @@ namespace NecromancerInfection.Editor
             EditorSceneManager.OpenScene(TutorialLevelSetup.ScenePath(1));
             Directory.CreateDirectory("Previews");
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         private static void CheckScenery(string path)

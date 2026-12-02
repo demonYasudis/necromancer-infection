@@ -7,9 +7,32 @@ using UnityEngine;
 
 namespace NecromancerInfection.Editor
 {
+    [InitializeOnLoad]
     public static class MenuSceneSetup
     {
         private const string BackdropPath = "Assets/UI/MenuBackdrop.png";
+
+        static MenuSceneSetup()
+        {
+            EditorApplication.delayCall += SetPlayModeStartScene;
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode) SetPlayModeStartScene();
+            };
+        }
+
+        internal static void SetPlayModeStartScene()
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MainMenu.ScenePath);
+        }
+
+        // Scene-specific editor checks start from the scene they just opened.
+        internal static void EnterPlayModeInCurrentScene()
+        {
+            EditorSceneManager.playModeStartScene = null;
+            EditorApplication.EnterPlaymode();
+        }
 
         [MenuItem("Necromancer Infection/Install Main Menu")]
         public static void Install()
@@ -34,6 +57,7 @@ namespace NecromancerInfection.Editor
             var first = new EditorBuildSettingsScene(MainMenu.ScenePath, true);
             EditorBuildSettings.scenes = new[] { first }.Concat(
                 EditorBuildSettings.scenes.Where(scene => scene.path != MainMenu.ScenePath)).ToArray();
+            SetPlayModeStartScene();
             Debug.Log("MainMenu is now the first scene in the build.");
         }
     }

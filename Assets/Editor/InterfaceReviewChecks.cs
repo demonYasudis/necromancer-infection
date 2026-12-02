@@ -28,7 +28,7 @@ namespace NecromancerInfection.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EditorSceneManager.OpenScene(DemoLevelSetup.ScenePath);
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         public static void RunBatch()

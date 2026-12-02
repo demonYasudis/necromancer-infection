@@ -67,7 +67,7 @@ namespace NecromancerInfection
                         && Vector3.Distance(guard.transform.position, manager.Necromancer.transform.position) < 18)
                     {
                         IsVisible = true;
-                        Message = $"Впереди стража! ПКМ по земле — защита орды на 5 секунд. Цена: {(protection ? protection.EnergyCost : 25):0.#}.";
+                        Message = $"Впереди стража! ПКМ по земле — защита орды на {(protection ? protection.Duration : 5):0.#} секунд. Цена: {(protection ? protection.EnergyCost : 25):0.#}.";
                         break;
                     }
             }

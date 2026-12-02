@@ -14,6 +14,7 @@ namespace NecromancerInfection
         [SerializeField, Min(0)] private float guardDeathReward = 8;
         [SerializeField] private float currentEnergy;
         private Necromancer owner;
+        private SoulProgression progression;
         public event System.Action<float, Vector3> Rewarded;
 
         public float Current => currentEnergy;
@@ -70,9 +71,11 @@ namespace NecromancerInfection
         private void OnUnitDied(UnitCombat victim)
         {
             if (victim.gameObject.scene != gameObject.scene) return;
-            if (victim.GetComponent<Civilian>()) RestoreReward(humanDeathReward, victim.transform.position);
+            if (!progression) { var game = FindFirstObjectByType<GameManager>(); if (game) progression = game.GetComponent<SoulProgression>(); }
+            float bonus = 1 + (progression ? .2f * progression.Rank(SoulProgression.Upgrade.EnergyHarvest) : 0);
+            if (victim.GetComponent<Civilian>()) RestoreReward(humanDeathReward * bonus, victim.transform.position);
             else if (victim.GetComponent<Guard>() || victim.GetComponent<Crossbowman>())
-                RestoreReward(guardDeathReward, victim.transform.position);
+                RestoreReward(guardDeathReward * bonus, victim.transform.position);
         }
 
         private void OnZombieRaised(Zombie zombie)

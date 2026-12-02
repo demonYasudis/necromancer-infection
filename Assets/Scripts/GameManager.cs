@@ -72,7 +72,7 @@ namespace NecromancerInfection
             if (!GetComponent<JourneyCamera>()) gameObject.AddComponent<JourneyCamera>();
             if (!GetComponent<PauseMenu>()) gameObject.AddComponent<PauseMenu>();
             if (!levelCamera || !ground || !startPoint || !necromancer
-                || (IsSurvival ? intermediateWaypoints.Length < 2 : !captureTarget)
+                || !captureTarget
                 || System.Array.Exists(intermediateWaypoints, point => !point))
             {
                 Debug.LogError("The level is missing required scene references on GameManager.", this);
@@ -191,12 +191,6 @@ namespace NecromancerInfection
 
         private void Start()
         {
-            if (IsSurvival)
-            {
-                necromancer.BeginRoute(startPoint.position, intermediateWaypoints, repeat: true);
-                return;
-            }
-
             var route = new Transform[intermediateWaypoints.Length + 1];
             intermediateWaypoints.CopyTo(route, 0);
             route[route.Length - 1] = Farm ? Farm.ArrivalPoint : captureTarget;

@@ -24,7 +24,7 @@ namespace NecromancerInfection.Editor
                 throw new InvalidOperationException("Stop Play Mode and save the scene first.");
             EditorSceneManager.OpenScene(TutorialLevelSetup.ScenePath(1));
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
         private static void Tick()
         {

@@ -52,7 +52,7 @@ namespace NecromancerInfection.Editor
                 from = to;
             }
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         private static void Tick()

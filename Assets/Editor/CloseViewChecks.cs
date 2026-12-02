@@ -20,7 +20,7 @@ namespace NecromancerInfection.Editor
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         [MenuItem("Necromancer Infection/Preview Compact HUD %&k")]

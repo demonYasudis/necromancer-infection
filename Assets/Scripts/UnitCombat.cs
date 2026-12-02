@@ -14,6 +14,20 @@ namespace NecromancerInfection
         [SerializeField] private float currentHealth;
         [SerializeField, HideInInspector] private int setupVersion;
         private float nextAttackTime;
+        private SoulProgression progression;
+        private Zombie undead;
+        private float slowedUntil;
+        public float MovementMultiplier => Time.time < slowedUntil ? .65f : 1;
+        public void Slow(float seconds) => slowedUntil = Mathf.Max(slowedUntil, Time.time + seconds);
+        public void Heal(float amount) { if (IsAlive && amount > 0) currentHealth = Mathf.Min(maxHealth, currentHealth + amount); }
+        private SoulProgression Progression
+        {
+            get
+            {
+                if (!progression) { var game = FindFirstObjectByType<GameManager>(); if (game && game.gameObject.scene == gameObject.scene) progression = game.GetComponent<SoulProgression>(); }
+                return progression;
+            }
+        }
         private UnitCombat meleeTarget;
         private float meleeStartedAt;
         private bool impactResolved;
@@ -29,9 +43,10 @@ namespace NecromancerInfection
 
         public int MaxHealth => maxHealth;
         public float CurrentHealth => currentHealth;
-        public int Damage => damage;
+        public int Damage => undead && Progression ? Mathf.RoundToInt(damage * Progression.UndeadDamageMultiplier) : damage;
         public float AttackRange => attackRange;
-        public float AttackCooldown => attackCooldown;
+        public void ExtendAttackRange(float range) => attackRange = Mathf.Max(attackRange, range);
+        public float AttackCooldown => undead && Progression ? attackCooldown / Progression.AttackSpeedMultiplier : attackCooldown;
         public bool IsAlive => currentHealth > 0;
         public event Action<UnitCombat> Died;
         public static event Action<UnitCombat> AnyDied;
@@ -40,6 +55,7 @@ namespace NecromancerInfection
         private void Awake()
         {
             currentHealth = maxHealth;
+            undead = GetComponent<Zombie>();
             if (!GetComponent<CombatMotion>()) gameObject.AddComponent<CombatMotion>();
             if (!GetComponent<ProtectionMarker>()) gameObject.AddComponent<ProtectionMarker>();
         }
@@ -69,7 +85,7 @@ namespace NecromancerInfection
                 impactResolved = true; // Damage callbacks may finish the attempt or destroy either unit.
                 if (CanReach(meleeTarget) && !(meleeTarget.TryGetComponent<Civilian>(out var human)
                     && human.State == Civilian.BehaviourState.Infected))
-                    meleeTarget.TakeDamage(damage, this);
+                    meleeTarget.TakeDamage(Damage, this);
                 meleeTarget = null;
             }
             if (MeleeElapsed >= MeleeDuration) CancelMelee();
@@ -100,7 +116,7 @@ namespace NecromancerInfection
                 || IsMeleeAttacking || Time.time < nextAttackTime || !CanReach(target)) return false;
 
             // Reserve the cooldown before damage callbacks can trigger further gameplay.
-            nextAttackTime = Time.time + attackCooldown;
+            nextAttackTime = Time.time + AttackCooldown;
             return true;
         }
 
@@ -108,7 +124,7 @@ namespace NecromancerInfection
         {
             if (!isActiveAndEnabled || !IsAlive || amount <= 0 || Time.timeScale <= 0
                 || (TryGetComponent<DefenderInfection>(out var infection) && infection.IsInfected)) return false;
-            float incoming = amount * ProtectionArea.IncomingDamageMultiplier(this);
+            float incoming = amount * ProtectionArea.IncomingDamageMultiplier(this) * (undead && Progression ? Progression.UndeadDefenseMultiplier : 1);
             if (incoming <= 0) return false;
             currentHealth = Mathf.Max(0, currentHealth - incoming);
             HitReceived?.Invoke(attacker ? transform.position - attacker.transform.position : -transform.forward);

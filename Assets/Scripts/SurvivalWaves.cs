@@ -133,8 +133,10 @@ namespace NecromancerInfection
                 Vector3 forward = leader.position - position;
                 forward.y = 0;
                 var rotation = Quaternion.LookRotation(forward);
-                if (i < wave.knights) Instantiate(knightPrefab, position, rotation, Reinforcements);
-                else Instantiate(archerPrefab, position, rotation, Reinforcements);
+                if (i < wave.knights)
+                    Instantiate(knightPrefab, position, rotation, Reinforcements).ConfigureSurvivalReinforcement();
+                else
+                    Instantiate(archerPrefab, position, rotation, Reinforcements).Combat.ExtendAttackRange(12);
             }
             // A delayed wave still leaves time to warn the player about the next one.
             previousArrival = elapsed;

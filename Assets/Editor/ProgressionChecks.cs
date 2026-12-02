@@ -28,7 +28,7 @@ namespace NecromancerInfection.Editor
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EditorSceneManager.OpenScene(DemoLevelSetup.ScenePath);
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            MenuSceneSetup.EnterPlayModeInCurrentScene();
         }
 
         public static void RunBatch()
@@ -100,6 +100,7 @@ namespace NecromancerInfection.Editor
                 yield return .6;
                 var manager = Object.FindFirstObjectByType<GameManager>();
                 var p = manager.GetComponent<SoulProgression>();
+                manager.GetComponent<NecromancerSpells>().enabled = false;
                 var guide = manager.GetComponent<OnboardingGuide>();
                 Require(p && p.Level == 1 && p.Experience == 0 && guide && guide.Step == 0, "Fresh attempt state");
                 manager.Necromancer.enabled = false;
@@ -125,7 +126,8 @@ namespace NecromancerInfection.Editor
                 Require(p.Experience == 1 && manager.InfectedCount == 1, "One actual conversion grants one XP");
                 foreach (var zombie in Object.FindObjectsByType<Zombie>(FindObjectsSortMode.None)) zombie.enabled = false;
                 Time.timeScale = 8;
-                yield return .85;
+                float explanationDeadline = Time.time + 8;
+                while (guide.Step == 1 && Time.time < explanationDeadline) yield return .05;
                 Time.timeScale = 1;
                 Require(guide.Step == 2, "Explanation completes in game time");
                 var nearbyGuard = Object.FindFirstObjectByType<Guard>();

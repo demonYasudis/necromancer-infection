@@ -11,7 +11,15 @@ namespace NecromancerInfection
         [SerializeField] private ProtectionArea areaPrefab;
         [SerializeField, Min(0)] private float energyCost = 25;
 
-        public float EnergyCost => energyCost;
+        private SoulProgression progression;
+        private SoulProgression Progression
+        {
+            get { if (!progression) { var game = FindFirstObjectByType<GameManager>(); if (game) progression = game.GetComponent<SoulProgression>(); } return progression; }
+        }
+        private float RitualMultiplier => Progression ? Progression.RitualMultiplier : 1;
+        public float Radius => areaPrefab.Radius * RitualMultiplier;
+        public float Duration => areaPrefab.Duration * RitualMultiplier;
+        public float EnergyCost => energyCost * (Progression ? Progression.ProtectionPriceMultiplier : 1);
         public event System.Action CastByPlayer;
         public void ReduceCost() => energyCost *= .8f;
         public ProtectionArea AreaPrefab => areaPrefab;
@@ -19,6 +27,8 @@ namespace NecromancerInfection
 
         private void Awake()
         {
+            var game = FindFirstObjectByType<GameManager>();
+            if (game) progression = game.GetComponent<SoulProgression>();
             if (levelCamera && ground && Energy && areaPrefab) return;
             Debug.LogError("ProtectionAbility requires a camera, ground, necromancer with energy and area prefab.", this);
             enabled = false;
@@ -33,9 +43,10 @@ namespace NecromancerInfection
         public bool TryCastAtScreenPosition(Vector2 screenPosition)
         {
             if (Time.timeScale <= 0 || !TryGetPlacement(screenPosition, out var point, out var reason)
-                || reason != null || !Energy.TrySpend(energyCost)) return false;
+                || reason != null || !Energy.TrySpend(EnergyCost)) return false;
             var area = Instantiate(areaPrefab, point, Quaternion.identity);
             area.name = "ProtectionArea";
+            area.Enhance(RitualMultiplier);
             CastByPlayer?.Invoke();
             return true;
         }
@@ -61,7 +72,7 @@ namespace NecromancerInfection
                 if (hit.collider != ground || Vector3.Dot(hit.normal, Vector3.up) < 0.5f) return false;
                 point = hit.point;
             }
-            if (!Energy.CanSpend(energyCost)) reason = "Недостаточно энергии";
+            if (!Energy.CanSpend(EnergyCost)) reason = "Недостаточно энергии";
             return true;
         }
 

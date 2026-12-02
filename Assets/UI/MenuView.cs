@@ -49,7 +49,7 @@ namespace NecromancerInfection
                 }
                 else if (home)
                 {
-                    var panel = ResultFrame.Begin(438, Green, 414, leftAligned: true);
+                    var panel = ResultFrame.Begin(492, Green, 414, leftAligned: true);
                     DrawHome(panel, home);
                 }
                 else
@@ -89,10 +89,11 @@ namespace NecromancerInfection
             GUI.color = Color.white;
             GUI.Label(Row(panel, 88, 81), "NECROMANCER\nINFECTION", title);
             GUI.enabled = !home.IsLoading;
-            if (ActionButton(panel, 190, home.IsLoading ? "Загрузка…" : "Играть", true)) home.TryStartGame();
-            if (ActionButton(panel, 244, "Выбор уровня")) levelsOpen = true;
-            if (ActionButton(panel, 298, "Настройки")) settingsOpen = true;
-            if (ActionButton(panel, 352, "Выход")) home.Quit();
+            if (ActionButton(panel, 190, home.IsLoading ? "Загрузка…" : "Обучение", true)) home.TryStartGame();
+            if (ActionButton(panel, 244, "Прохождение")) home.TryStartSurvival();
+            if (ActionButton(panel, 298, "Выбор уровня")) levelsOpen = true;
+            if (ActionButton(panel, 352, "Настройки")) settingsOpen = true;
+            if (ActionButton(panel, 406, "Выход")) home.Quit();
         }
 
         private void DrawLevels(Rect panel, MainMenu home)

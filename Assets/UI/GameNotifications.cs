@@ -147,7 +147,7 @@ namespace NecromancerInfection
             {
                 if (survival.HasWarning)
                     AddIndicator(camera, survival.WarningPosition, "Новая волна", HUDIcons.Swords, layout, result);
-                AddGroup(camera, survival.Reinforcements, "Враги арены", HUDIcons.Swords, layout, result);
+                AddGroup(camera, survival.Reinforcements, "Защитники деревни", HUDIcons.Swords, layout, result);
             }
         }
 

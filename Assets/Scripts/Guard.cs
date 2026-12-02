@@ -23,6 +23,11 @@ namespace NecromancerInfection
 
         public UnitCombat Combat => combat ? combat : combat = GetComponent<UnitCombat>();
         public UnitCombat CurrentTarget => currentTarget;
+        public void ConfigureSurvivalReinforcement()
+        {
+            detectionRadius = 18;
+            chaseRadius = 40;
+        }
         public BehaviourState State => state;
         private void Awake()
         {
@@ -79,7 +84,7 @@ namespace NecromancerInfection
             Vector3 offset = destination - transform.position;
             if (offset.magnitude <= stoppingDistance) return;
             Vector3 direction = offset.normalized;
-            float step = Mathf.Min(moveSpeed * Time.deltaTime, offset.magnitude - stoppingDistance);
+            float step = Mathf.Min(moveSpeed * Combat.MovementMultiplier * Time.deltaTime, offset.magnitude - stoppingDistance);
             if (step <= 0) return;
             foreach (float angle in SteeringAngles)
             {

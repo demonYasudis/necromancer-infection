@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace NecromancerInfection.Editor
@@ -59,7 +60,13 @@ namespace NecromancerInfection.Editor
             EditorSceneManager.OpenScene(scenePath);
             SessionState.SetBool(Key + ".FullSurvival", fullSurvival);
             SessionState.SetBool(Key, true);
-            EditorApplication.EnterPlaymode();
+            if (fullSurvival)
+                MenuSceneSetup.EnterPlayModeInCurrentScene();
+            else
+            {
+                MenuSceneSetup.SetPlayModeStartScene();
+                EditorApplication.EnterPlaymode();
+            }
         }
 
         private static void Tick()
@@ -79,7 +86,7 @@ namespace NecromancerInfection.Editor
                 if (EditorApplication.timeSinceStartup < next) return;
                 if (routine.MoveNext()) next = EditorApplication.timeSinceStartup + Convert.ToDouble(routine.Current);
                 else Finish(true, fullSurvival ? "Full Survival01 check passed."
-                    : "Tutorial and survival checks passed: encounters, level selection, arena circuit, timer, pause, retry, nine safe waves, resource replenishment, enemy limit and remains cleanup.");
+                    : "Tutorial and survival checks passed: level selection, the road to the town hall, timer, pause, retry, nine safe waves and resource replenishment.");
             }
             catch (Exception exception) { Finish(false, exception.ToString()); }
         }
@@ -113,6 +120,7 @@ namespace NecromancerInfection.Editor
             var progression = arena.GetComponent<SoulProgression>();
             // Advance the normal simulation without modifying the attempt clock or wave schedule.
             Time.captureDeltaTime = .05f;
+            Require(Mathf.Abs(arena.Necromancer.MoveSpeed - 2) < .001f, "Survival uses tutorial walking speed");
             int observedWaves = 0;
             bool paused = false;
             bool clearedFinalWave = false;
@@ -130,15 +138,17 @@ namespace NecromancerInfection.Editor
                     Debug.Log($"Survival01 wave {observedWaves}: {arena.ElapsedSeconds:F2}s, {waves.LivingEnemyCount} enemies");
                     if (observedWaves < 9) ClearWave(waves);
                     else Require(arena.ElapsedSeconds >= 850 && arena.ElapsedSeconds < 855
-                        && waves.LivingEnemyCount == 10, "Final wave arrives with all ten defenders");
+                        && waves.LivingEnemyCount == 40, "Final wave arrives with all forty defenders");
                 }
-                if (!clearedFinalWave && observedWaves == 9 && arena.ElapsedSeconds >= 880)
+                if (!clearedFinalWave && observedWaves == 9
+                    && (arena.Necromancer.CurrentHealth <= 70 || arena.ElapsedSeconds >= 880))
                 {
                     clearedFinalWave = true;
-                    Debug.Log($"Survival01 at 880s: health {arena.Necromancer.Combat.CurrentHealth:F0}, "
+                    Debug.Log($"Survival01 at {arena.ElapsedSeconds:F2}s: health {arena.Necromancer.CurrentHealth:F0}, "
                         + $"{waves.LivingEnemyCount} enemies, upgrade level {progression.Level}");
                     ClearWave(waves);
                 }
+                if (arena.ElapsedSeconds < 899) Require(!arena.Necromancer.HasArrived, "No early arrival and waiting at the destination");
                 if (!paused && arena.ElapsedSeconds >= 450)
                 {
                     paused = true;
@@ -150,7 +160,8 @@ namespace NecromancerInfection.Editor
                 }
                 yield return 0;
             }
-            Require(paused && clearedFinalWave && arena.IsVictorious && arena.ElapsedSeconds >= 900
+            Require(paused && clearedFinalWave && arena.IsVictorious && arena.Necromancer.HasArrived
+                && Vector3.Distance(arena.Necromancer.transform.position, arena.CaptureTarget.position) < .01f && arena.ElapsedSeconds >= 900
                 && arena.ElapsedSeconds < 900.1, $"Expected victory at 900s after nine waves, got {arena.ElapsedSeconds:F2}s and {observedWaves} waves");
             Require(arena.TryRestartLevel(), "Retry after the full attempt");
             while (arena) yield return 0;
@@ -187,6 +198,12 @@ namespace NecromancerInfection.Editor
 
         private static IEnumerator Checks()
         {
+            Require(SceneUtility.GetScenePathByBuildIndex(0) == MainMenu.ScenePath, "Build starts at the main menu");
+            var startupMenu = Object.FindFirstObjectByType<MainMenu>();
+            Require(startupMenu && startupMenu.gameObject.scene.path == MainMenu.ScenePath
+                && startupMenu.TryStartGame(), "Play starts at the main menu and can launch the first tutorial");
+            yield return .6;
+
             for (int level = 1; level <= 4; level++)
             {
                 yield return .35;
@@ -268,7 +285,8 @@ namespace NecromancerInfection.Editor
             yield return .6;
             var arena = Object.FindFirstObjectByType<GameManager>();
             Require(arena.gameObject.scene.path == ArenaPath && arena.Objective.Mode == LevelObjective.ObjectiveMode.Survival
-                && Time.timeScale == 1 && !arena.Farm && !arena.FinalPhase, "Tutorial victory starts a fresh Survival01 attempt");
+                && Time.timeScale == 1 && arena.CaptureTarget && !arena.Farm && !arena.FinalPhase,
+                "Tutorial victory starts a fresh Survival01 attempt with a town hall destination");
             var settings = new SerializedObject(arena.Objective);
             Require(settings.FindProperty("survivalDuration").floatValue == 900, "15-minute default");
 
@@ -286,44 +304,43 @@ namespace NecromancerInfection.Editor
             foreach (var civilian in Object.FindObjectsByType<Civilian>(FindObjectsSortMode.None)) civilian.gameObject.SetActive(false);
 
             Vector3 start = arena.StartPoint.position;
-            bool passedEast = false, passedNorth = false, passedWest = false, hordePassedNorth = false;
-            float patrolDeadline = (float)arena.ElapsedSeconds + 60;
+            Vector3 destination = arena.CaptureTarget.position;
+            Require(Mathf.Abs(destination.x - start.x) < .01f && destination.z - start.z > 200
+                && Mathf.Abs(leader.MoveSpeed - 2) < .001f && Mathf.Abs((destination.z - start.z) / leader.MoveSpeed - 900) < .01f, "The straight road takes 15 minutes at tutorial speed");
+            double travelDeadline = arena.ElapsedSeconds + 30;
             Time.timeScale = 5;
-            while (!passedWest || Vector3.Distance(start, leader.transform.position) > 1.5f)
+            float lastZ = leader.transform.position.z;
+            while (leader.transform.position.z < start.z + 5)
             {
-                Require(arena.ElapsedSeconds < patrolDeadline, "The circuit returns to the start");
                 Vector3 position = leader.transform.position;
-                passedEast |= position.x > 12;
-                passedNorth |= position.z > 10;
-                passedWest |= position.x < -9;
-                hordePassedNorth |= undead.transform.position.z > 10.5f;
+                Require(arena.ElapsedSeconds < travelDeadline && position.z >= lastZ
+                    && Mathf.Abs(position.x - start.x) < .01f, "The leader moves straight ahead along the road");
+                lastZ = position.z;
                 Vector3 framed = arena.LevelCamera.WorldToViewportPoint(position + Vector3.up);
                 Require(framed.z > 0 && Mathf.Abs(framed.x - .5f) < .03f && framed.y > .1f && framed.y < .65f,
-                    "The camera keeps the necromancer in the play area through turns");
+                    "The camera keeps the necromancer in the play area");
                 yield return .05;
             }
-            Require(passedEast && passedNorth && !leader.HasArrived && !arena.IsFinished, "The patrol covers the arena and keeps moving");
-            Require(hordePassedNorth && Vector3.Distance(undead.transform.position, leader.transform.position) < undead.MaxHordeDistance,
-                "The horde follows the circuit and moves beyond the demo bounds");
-            double nextLapDeadline = arena.ElapsedSeconds + 4;
-            while (leader.transform.position.x <= start.x + 2)
-            {
-                Require(arena.ElapsedSeconds < nextLapDeadline, "The next lap continues from the start");
-                yield return .05;
-            }
-
+            Require(undead.transform.position.z > start.z
+                && Vector3.Distance(undead.transform.position, leader.transform.position) < undead.MaxHordeDistance,
+                "The horde follows the necromancer along the road");
             Time.timeScale = 1;
             Require(arena.TryPauseGame(), "Arena can pause");
             Vector3 pausedAt = leader.transform.position;
             float remaining = arena.Objective.RemainingSeconds;
             yield return .7;
             Require(!arena.IsFinished && leader.transform.position == pausedAt
-                && Mathf.Abs(arena.Objective.RemainingSeconds - remaining) < .02f, "Pause freezes the patrol and survival clock");
-            settings.FindProperty("survivalDuration").floatValue = (float)arena.ElapsedSeconds + .5f;
+                && Mathf.Abs(arena.Objective.RemainingSeconds - remaining) < .02f, "Pause freezes movement and the survival clock");
+            settings.FindProperty("survivalDuration").floatValue = (float)arena.ElapsedSeconds + .2f;
             settings.ApplyModifiedPropertiesWithoutUndo();
             Require(arena.TryResumeGame(), "Arena can resume");
-            yield return .7;
-            Require(arena.IsVictorious && arena.SurvivingUndead == 2, "Survival deadline wins and counts the horde");
+            yield return .35;
+            Require(!arena.IsFinished && !leader.HasArrived, "The clock alone does not win before the town hall");
+            leader.transform.position = destination - Vector3.forward * .1f;
+            undead.transform.position = destination - Vector3.forward * 2;
+            yield return .65;
+            Require(arena.IsVictorious && leader.HasArrived && leader.transform.position == destination
+                && arena.SurvivingUndead == 2, "Arrival completes the route and counts the horde");
             Require(arena.TryRestartLevel(), "Survival can restart");
             yield return .6;
             arena = Object.FindFirstObjectByType<GameManager>();
@@ -349,7 +366,13 @@ namespace NecromancerInfection.Editor
                 var menu = Object.FindFirstObjectByType<MainMenu>();
                 Require(menu && Time.timeScale == 1 && !menu.TryStartLevel(-1) && !menu.TryStartLevel(5),
                     "The main menu resets time and rejects invalid level selections");
-                Require(menu.TryStartLevel(index) && !menu.TryStartGame(), "The menu loads one level per selection");
+                bool started = index switch
+                {
+                    0 => menu.TryStartGame(),
+                    4 => menu.TryStartSurvival(),
+                    _ => menu.TryStartLevel(index)
+                };
+                Require(started && !menu.TryStartGame() && !menu.TryStartSurvival(), "The menu loads one level per selection");
                 yield return .6;
                 game = Object.FindFirstObjectByType<GameManager>();
                 string path = index == 4 ? ArenaPath : TutorialLevelSetup.ScenePath(index + 1);
@@ -381,9 +404,11 @@ namespace NecromancerInfection.Editor
             var schedule = settings.FindProperty("waves");
             var sectors = settings.FindProperty("sectors");
             var offsets = settings.FindProperty("spawnOffsets");
-            Require(schedule.arraySize == 9 && sectors.arraySize == 4, "Nine waves and four authored sectors");
+            float sectorRadius = 0;
+            for (int slot = 0; slot < offsets.arraySize; slot++) sectorRadius = Mathf.Max(sectorRadius, offsets.GetArrayElementAtIndex(slot).vector2Value.magnitude);
+            Require(schedule.arraySize == 9 && sectors.arraySize == schedule.arraySize, "Each wave has a position along the road");
             int enemyLimit = settings.FindProperty("enemyLimit").intValue;
-            Require(enemyLimit == 20, "Arena has an authored live enemy limit");
+            Require(enemyLimit == 72, "Arena has an authored live enemy limit");
 
             arena.Necromancer.enabled = false;
             arena.GetComponent<SoulProgression>().enabled = false;
@@ -392,15 +417,18 @@ namespace NecromancerInfection.Editor
             for (int i = 0; i < sectors.arraySize; i++)
             {
                 var anchor = (Transform)sectors.GetArrayElementAtIndex(i).FindPropertyRelative("anchor").objectReferenceValue;
+                int clearSlots = 0;
                 for (int slot = 0; slot < offsets.arraySize; slot++)
                 {
                     Vector2 offset = offsets.GetArrayElementAtIndex(slot).vector2Value;
                     Vector3 point = anchor.TransformPoint(new Vector3(offset.x, 0, offset.y));
-                    Require(arena.Ground.Raycast(new Ray(point + Vector3.up * 2, Vector3.down), out _, 4)
+                    if (arena.Ground.Raycast(new Ray(point + Vector3.up * 2, Vector3.down), out _, 4)
                         && !Physics.CheckCapsule(point + Vector3.up * .5f, point + Vector3.up * 1.45f, .45f,
-                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore),
-                        $"{anchor.name} slot {slot + 1} is on clear ground");
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) clearSlots++;
                 }
+                var authoredWave = schedule.GetArrayElementAtIndex(i);
+                Require(clearSlots >= authoredWave.FindPropertyRelative("knights").intValue + authoredWave.FindPropertyRelative("archers").intValue,
+                    $"{anchor.name} has enough safe alternatives for its whole wave");
             }
 
             int previousSize = 0;
@@ -418,14 +446,14 @@ namespace NecromancerInfection.Editor
                 previousTime = arrival.floatValue;
                 previousSize = knights + archers;
 
-                Vector3 safeLeaderPosition = -anchor.position;
+                Vector3 safeLeaderPosition = arena.StartPoint.position;
                 arena.Necromancer.transform.position = i == 0 ? anchor.position : safeLeaderPosition;
                 var blocker = i == 0 ? GameObject.CreatePrimitive(PrimitiveType.Cube) : null;
                 if (blocker)
                 {
                     Vector2 offset = offsets.GetArrayElementAtIndex(0).vector2Value;
-                    blocker.transform.position = anchor.TransformPoint(new Vector3(offset.x, .5f, offset.y));
-                    blocker.transform.localScale = new Vector3(.85f, 1, .85f);
+                    blocker.transform.position = anchor.position + Vector3.up * .5f;
+                    blocker.transform.localScale = new Vector3(16, 1, 16);
                 }
                 float delay = i == 0 ? 1.5f : .25f;
                 if (i == 1) delay = -.1f; // Simulate a scheduled time that passed while the first sector was blocked.
@@ -465,22 +493,26 @@ namespace NecromancerInfection.Editor
                     settings.FindProperty("warningSeconds").floatValue = 1;
                     settings.ApplyModifiedPropertiesWithoutUndo();
                     arena.Necromancer.transform.position = safeLeaderPosition;
+                    blocker.transform.localScale = new Vector3(.85f, 1, .85f);
+                    Vector2 blockedOffset = offsets.GetArrayElementAtIndex(0).vector2Value;
+                    blocker.transform.position = anchor.TransformPoint(new Vector3(blockedOffset.x, .5f, blockedOffset.y));
                 }
 
                 if (i == 5)
                 {
+                    int heldCount = waves.LivingEnemyCount;
                     double due = arena.ElapsedSeconds + waves.SecondsUntilWave;
                     while (arena.ElapsedSeconds < due + .4) yield return .05;
-                    Require(waves.WavesSpawned == i && waves.LivingEnemyCount == enemyLimit
-                        && notices.CurrentText.Contains("лимит врагов"), "A full arena delays the entire wave and explains why");
+                    Require(waves.WavesSpawned == i && waves.LivingEnemyCount == heldCount
+                        && notices.CurrentText.Contains("лимит врагов"), "Insufficient capacity delays the entire wave and explains why");
                     var knight = waves.Reinforcements.GetChild(0).GetComponent<Guard>();
                     knight.enabled = true;
                     var defender = knight.GetComponent<DefenderInfection>();
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Zombie.prefab").GetComponent<Zombie>();
                     Require(defender.TryInfect(prefab, arena.Necromancer, .1f)
-                        && waves.LivingEnemyCount == enemyLimit, "An infection in progress still occupies a slot");
+                        && waves.LivingEnemyCount == heldCount, "An infection in progress still occupies a slot");
                     yield return .4;
-                    Require(waves.LivingEnemyCount == enemyLimit - 1 && waves.WavesSpawned == i,
+                    Require(waves.LivingEnemyCount == heldCount - 1 && waves.WavesSpawned == i,
                         "A converted defender frees exactly one slot");
                     foreach (var zombie in Object.FindObjectsByType<Zombie>(FindObjectsSortMode.None))
                         Object.Destroy(zombie.gameObject);
@@ -525,7 +557,7 @@ namespace NecromancerInfection.Editor
                     var unit = waves.Reinforcements.GetChild(index);
                     if (unit.TryGetComponent<Guard>(out var guard)) { actualKnights++; guard.enabled = false; }
                     if (unit.TryGetComponent<Crossbowman>(out var archer)) { actualArchers++; archer.enabled = false; }
-                    Require(Vector3.Distance(unit.position, anchor.position) < 3.6f
+                    Require(Vector3.Distance(unit.position, anchor.position) <= sectorRadius + .2f
                         && Vector3.Distance(unit.position, safeLeaderPosition) >= 4
                         && (!blocker || Vector3.Distance(unit.position, blocker.transform.position) > .9f),
                         $"Wave {i + 1} avoids the player and blocked points inside its sector");
@@ -555,7 +587,7 @@ namespace NecromancerInfection.Editor
             var energy = leader.Energy;
             var souls = arena.GetComponent<SoulProgression>();
             int populationSize = group.childCount;
-            Require(populationSize == 10 && Mathf.Approximately(energy.Regeneration, .65f), "Arena resource settings");
+            Require(populationSize > 150 && populationSize <= 300 && Mathf.Approximately(energy.Regeneration, .65f), "Road population and energy settings");
             arena.GetComponent<SurvivalWaves>().enabled = false;
             leader.enabled = false;
             var safePosition = leader.transform.position;
@@ -589,10 +621,10 @@ namespace NecromancerInfection.Editor
                     "A conversion produces one recruit, one experience and seven energy");
                 recruit.enabled = false;
                 Require(group.childCount == populationSize - 1, "Infected resident leaves a vacancy");
-                SetElapsed(start + 20);
+                SetElapsed(start + 17);
                 yield return .4;
                 Require(group.childCount == populationSize - 1, "Vacancy waits the authored delay");
-                SetElapsed(start + 27);
+                SetElapsed(start + 20);
                 yield return .4;
                 Require(group.childCount == populationSize - 1, "Resident waits while the leader occupies the spawn");
                 recruit.transform.position = safePosition + Vector3.right * 2;
